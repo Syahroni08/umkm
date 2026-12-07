@@ -46,6 +46,10 @@
                             <span>Estimasi Laba Kotor</span>
                             <strong class="text-green" id="saleProfitDisplay">Rp 0</strong>
                         </div>
+                        <div class="calc-row sub">
+                            <span>Estimasi Laba Bersih</span>
+                            <strong id="saleNetProfitDisplay">Rp 0</strong>
+                        </div>
                     </div>
 
                     <button type="submit" class="btn-primary-xl">Simpan Penjualan</button>

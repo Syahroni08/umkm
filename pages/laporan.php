@@ -27,16 +27,17 @@
                 </div>
 
                 <div class="report-metrics-list">
+                    <p class="field-hint">Laba dihitung dari produk terdaftar. Transaksi QRIS cepat tanpa produk tidak dihitung ke laba produk.</p>
                     <div class="r-metric-row">
                         <span>Omzet Penjualan</span>
                         <strong id="repOmzet">Rp 0</strong>
                     </div>
                     <div class="r-metric-row">
-                        <span>Laba Kotor</span>
+                        <span>Laba Kotor Produk</span>
                         <strong class="text-green" id="repLabaKotor">Rp 0</strong>
                     </div>
                     <div class="r-metric-row">
-                        <span>Laba Bersih</span>
+                        <span>Laba Bersih Produk</span>
                         <strong id="repLabaBersih">Rp 0</strong>
                     </div>
                     <div class="r-metric-row">
