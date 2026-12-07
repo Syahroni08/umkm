@@ -1,0 +1,84 @@
+/* ==================== PRODUK & STOK ==================== */
+function renderProducts() {
+    const keyword = (document.getElementById('productSearchInput').value || '').toLowerCase();
+    const container = document.getElementById('productsListContainer');
+
+    const filtered = appState.products.filter(p => p.name.toLowerCase().includes(keyword));
+    if (filtered.length === 0) {
+        container.innerHTML = `<div class="section-card field-hint">Produk tidak ditemukan.</div>`;
+        return;
+    }
+
+    container.innerHTML = filtered.map(p => {
+        const profit = parseFloat(p.sell_price) - parseFloat(p.cost_price);
+        const isLow = parseInt(p.stock, 10) <= parseInt(p.min_stock, 10);
+        return `
+            <div class="product-card ${isLow ? 'low-stock' : ''}">
+                <div class="prod-card-top">
+                    <div class="prod-name">${escapeHtml(p.name)}</div>
+                    <span class="stock-pill ${isLow ? 'warn' : ''}">
+                        ${isLow ? '⚠ Stok Menipis: ' : 'Stok: '}${p.stock}
+                    </span>
+                </div>
+                <div class="prod-price-grid">
+                    <div>
+                        <small>Harga Modal</small>
+                        <strong>${formatRupiah(p.cost_price)}</strong>
+                    </div>
+                    <div>
+                        <small>Harga Jual</small>
+                        <strong>${formatRupiah(p.sell_price)}</strong>
+                    </div>
+                    <div>
+                        <small>Laba / Produk</small>
+                        <strong class="text-green">${formatRupiah(profit)}</strong>
+                    </div>
+                </div>
+                <div class="prod-card-actions">
+                    <button type="button" class="btn-card-edit" onclick="openProductModal(${p.id})">Edit Produk</button>
+                    <button type="button" class="btn-card-del" onclick="deleteProduct(${p.id}, '${escapeHtml(p.name)}')">Hapus</button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function openProductModal(id = null) {
+    const form = document.getElementById('productForm');
+    form.reset();
+    document.getElementById('prodId').value = '';
+
+    if (id) {
+        const p = appState.products.find(item => Number(item.id) === Number(id));
+        if (p) {
+            document.getElementById('productModalTitle').textContent = 'Edit Produk';
+            document.getElementById('prodId').value = p.id;
+            document.getElementById('prodName').value = p.name;
+            document.getElementById('prodCost').value = p.cost_price;
+            document.getElementById('prodSell').value = p.sell_price;
+            document.getElementById('prodStock').value = p.stock;
+            document.getElementById('prodMinStock').value = p.min_stock;
+        }
+    } else {
+        document.getElementById('productModalTitle').textContent = 'Tambah Produk Baru';
+    }
+    document.getElementById('productModalBackdrop').classList.remove('hidden');
+}
+
+async function deleteProduct(id, name) {
+    if (!confirm(`Hapus produk "${name}"?`)) return;
+    try {
+        const fd = new FormData();
+        fd.append('action', 'delete_product');
+        fd.append('id', id);
+
+        const res = await fetch('api/handler.php', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data.status !== 'success') throw new Error(data.message);
+
+        showToast(data.message);
+        await loadBootstrap();
+    } catch (err) {
+        showToast(err.message);
+    }
+}
