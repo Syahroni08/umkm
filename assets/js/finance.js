@@ -47,9 +47,17 @@ function filterCashList(type, btnEl) {
 
 function openCashModal(defaultType = 'in') {
     document.getElementById('cashForm').reset();
+    document.getElementById('cashModalTitle').textContent = 'Catat Transaksi Kas';
     document.getElementById(defaultType === 'out' ? 'cashTypeOut' : 'cashTypeIn').checked = true;
     updateCashCategoryOptions();
     document.getElementById('cashModalBackdrop').classList.remove('hidden');
+}
+
+function openDailyCapitalModal() {
+    openCashModal('in');
+    document.getElementById('cashModalTitle').textContent = 'Catat Modal Harian';
+    document.getElementById('cashCategory').value = 'Modal Harian';
+    document.getElementById('cashNote').value = 'Saldo awal kas harian';
 }
 
 function updateCashCategoryOptions() {
@@ -57,7 +65,7 @@ function updateCashCategoryOptions() {
     const select = document.getElementById('cashCategory');
     const options = isOut
         ? ['Belanja Bahan Baku', 'Operasional & Listrik', 'Kemasan & Perlengkapan', 'Gaji / Upah', 'Pengeluaran Lainnya']
-        : ['Penjualan Tunai', 'Penjualan QRIS', 'Tambah Modal', 'Pemasukan Lainnya'];
+        : ['Penjualan Tunai', 'Penjualan QRIS', 'Modal Harian', 'Tambah Modal', 'Pemasukan Lainnya'];
 
     select.innerHTML = options.map(o => `<option value="${o}">${o}</option>`).join('');
 }

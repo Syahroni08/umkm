@@ -10,7 +10,8 @@ function renderProducts() {
     }
 
     container.innerHTML = filtered.map(p => {
-        const profit = parseFloat(p.sell_price) - parseFloat(p.cost_price);
+        const grossProfit = parseFloat(p.sell_price) - parseFloat(p.cost_price);
+        const netProfit = grossProfit - parseFloat(p.additional_cost || 0);
         const isLow = parseInt(p.stock, 10) <= parseInt(p.min_stock, 10);
         return `
             <div class="product-card ${isLow ? 'low-stock' : ''}">
@@ -30,8 +31,12 @@ function renderProducts() {
                         <strong>${formatRupiah(p.sell_price)}</strong>
                     </div>
                     <div>
-                        <small>Laba / Produk</small>
-                        <strong class="text-green">${formatRupiah(profit)}</strong>
+                        <small>Laba Kotor / Unit</small>
+                        <strong class="text-green">${formatRupiah(grossProfit)}</strong>
+                    </div>
+                    <div>
+                        <small>Laba Bersih / Unit</small>
+                        <strong>${formatRupiah(netProfit)}</strong>
                     </div>
                 </div>
                 <div class="prod-card-actions">
@@ -55,6 +60,7 @@ function openProductModal(id = null) {
             document.getElementById('prodId').value = p.id;
             document.getElementById('prodName').value = p.name;
             document.getElementById('prodCost').value = p.cost_price;
+            document.getElementById('prodAdditionalCost').value = p.additional_cost || 0;
             document.getElementById('prodSell').value = p.sell_price;
             document.getElementById('prodStock').value = p.stock;
             document.getElementById('prodMinStock').value = p.min_stock;

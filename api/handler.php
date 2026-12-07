@@ -80,7 +80,8 @@ function getBootstrapData(PDO $pdo): array
     $salesSummary = $pdo->query("
         SELECT 
             COALESCE(SUM(total_amount), 0) AS total_omzet,
-            COALESCE(SUM(gross_profit), 0) AS laba_kotor
+            COALESCE(SUM(CASE WHEN product_id IS NOT NULL THEN gross_profit ELSE 0 END), 0) AS laba_kotor,
+            COALESCE(SUM(CASE WHEN product_id IS NOT NULL THEN gross_profit - (unit_additional_cost * qty) ELSE 0 END), 0) AS laba_bersih
         FROM sales
     ")->fetch();
 
@@ -91,24 +92,18 @@ function getBootstrapData(PDO $pdo): array
         FROM cash_flows
     ")->fetch();
 
-    $operationalExpense = $pdo->query("
-        SELECT COALESCE(SUM(amount), 0) AS total_expense
-        FROM cash_flows
-        WHERE type = 'out'
-    ")->fetchColumn();
-
     $totalOmzet = (float)$salesSummary['total_omzet'];
     $labaKotor  = (float)$salesSummary['laba_kotor'];
+    $labaBersih = (float)$salesSummary['laba_bersih'];
     $kasMasuk   = (float)$cashSummary['kas_masuk'];
     $kasKeluar  = (float)$cashSummary['kas_keluar'];
     $saldoKas   = $kasMasuk - $kasKeluar;
-    $labaBersih = $labaKotor - (float)$operationalExpense;
 
     $chartStmt = $pdo->query("
         SELECT 
             TO_CHAR(DATE(created_at), 'YYYY-MM-DD') AS tgl,
             COALESCE(SUM(total_amount), 0) AS omzet,
-            COALESCE(SUM(gross_profit), 0) AS profit
+            COALESCE(SUM(CASE WHEN product_id IS NOT NULL THEN gross_profit ELSE 0 END), 0) AS profit
         FROM sales
         WHERE created_at >= CURRENT_DATE - INTERVAL '6 days'
         GROUP BY DATE(created_at)
@@ -153,6 +148,7 @@ function saveProduct(PDO $pdo): array
     $id        = isset($_POST['id']) && $_POST['id'] !== '' ? (int)$_POST['id'] : null;
     $name      = trim($_POST['name'] ?? '');
     $costPrice = (float)($_POST['cost_price'] ?? 0);
+    $additionalCost = (float)($_POST['additional_cost'] ?? 0);
     $sellPrice = (float)($_POST['sell_price'] ?? 0);
     $stock     = (int)($_POST['stock'] ?? 0);
     $minStock  = (int)($_POST['min_stock'] ?? 5);
@@ -160,24 +156,24 @@ function saveProduct(PDO $pdo): array
     if ($name === '') {
         throw new Exception('Nama produk wajib diisi.');
     }
-    if ($sellPrice < 0 || $costPrice < 0 || $stock < 0) {
+    if ($sellPrice < 0 || $costPrice < 0 || $additionalCost < 0 || $stock < 0) {
         throw new Exception('Harga dan stok tidak boleh bernilai negatif.');
     }
 
     if ($id) {
         $stmt = $pdo->prepare("
             UPDATE products 
-            SET name = ?, cost_price = ?, sell_price = ?, stock = ?, min_stock = ?, updated_at = NOW()
+            SET name = ?, cost_price = ?, additional_cost = ?, sell_price = ?, stock = ?, min_stock = ?, updated_at = NOW()
             WHERE id = ?
         ");
-        $stmt->execute([$name, $costPrice, $sellPrice, $stock, $minStock, $id]);
+        $stmt->execute([$name, $costPrice, $additionalCost, $sellPrice, $stock, $minStock, $id]);
         $msg = 'Produk berhasil diperbarui.';
     } else {
         $stmt = $pdo->prepare("
-            INSERT INTO products (name, cost_price, sell_price, stock, min_stock)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO products (name, cost_price, additional_cost, sell_price, stock, min_stock)
+            VALUES (?, ?, ?, ?, ?, ?)
         ");
-        $stmt->execute([$name, $costPrice, $sellPrice, $stock, $minStock]);
+        $stmt->execute([$name, $costPrice, $additionalCost, $sellPrice, $stock, $minStock]);
         $msg = 'Produk baru berhasil ditambahkan.';
     }
 
@@ -222,14 +218,15 @@ function createSale(PDO $pdo): array
     }
 
     $unitCost    = (float)$product['cost_price'];
+    $unitAdditionalCost = (float)$product['additional_cost'];
     $unitPrice   = (float)$product['sell_price'];
     $totalAmount = $unitPrice * $qty;
     $grossProfit = ($unitPrice - $unitCost) * $qty;
     $invoiceCode = 'INV-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -4));
 
     $insertSale = $pdo->prepare("
-        INSERT INTO sales (invoice_code, product_id, product_name, qty, unit_cost, unit_price, total_amount, gross_profit, payment_method)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO sales (invoice_code, product_id, product_name, qty, unit_cost, unit_additional_cost, unit_price, total_amount, gross_profit, payment_method)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
     $insertSale->execute([
         $invoiceCode,
@@ -237,6 +234,7 @@ function createSale(PDO $pdo): array
         $product['name'],
         $qty,
         $unitCost,
+        $unitAdditionalCost,
         $unitPrice,
         $totalAmount,
         $grossProfit,
@@ -394,7 +392,8 @@ function getFinancialReport(PDO $pdo): array
     $sStmt =$pdo->prepare("
         SELECT 
             COALESCE(SUM(total_amount), 0) AS omzet,
-            COALESCE(SUM(gross_profit), 0) AS laba_kotor,
+            COALESCE(SUM(CASE WHEN product_id IS NOT NULL THEN gross_profit ELSE 0 END), 0) AS laba_kotor,
+            COALESCE(SUM(CASE WHEN product_id IS NOT NULL THEN gross_profit - (unit_additional_cost * qty) ELSE 0 END), 0) AS laba_bersih,
             COUNT(*) AS total_trx
         FROM sales
         WHERE created_at BETWEEN ? AND ?
@@ -412,7 +411,7 @@ function getFinancialReport(PDO $pdo): array
     $cStmt->execute([$startDt,$endDt]);
     $cData =$cStmt->fetch();
 
-    $omzet      = (float)$sData['omzet'];$labaKotor  = (float)$sData['laba_kotor'];$kasMasuk   = (float)$cData['kas_masuk'];$kasKeluar  = (float)$cData['kas_keluar'];$labaBersih = $labaKotor -$kasKeluar;
+    $omzet      = (float)$sData['omzet'];$labaKotor  = (float)$sData['laba_kotor'];$labaBersih = (float)$sData['laba_bersih'];$kasMasuk   = (float)$cData['kas_masuk'];$kasKeluar  = (float)$cData['kas_keluar'];
 
     if ($period === 'weekly') {$groupExpr = "TO_CHAR(created_at, 'IYYY-\"W\"IW')";
     } elseif ($period === 'monthly') {$groupExpr = "TO_CHAR(created_at, 'YYYY-MM')";
@@ -424,7 +423,7 @@ function getFinancialReport(PDO $pdo): array
         SELECT 
             {$groupExpr} AS label,
             COALESCE(SUM(total_amount), 0) AS omzet,
-            COALESCE(SUM(gross_profit), 0) AS laba_kotor
+            COALESCE(SUM(CASE WHEN product_id IS NOT NULL THEN gross_profit ELSE 0 END), 0) AS laba_kotor
         FROM sales
         WHERE created_at BETWEEN ? AND ?
         GROUP BY label

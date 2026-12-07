@@ -22,6 +22,11 @@
                     <input type="number" id="prodSell" name="sell_price" class="input-lg" inputmode="numeric" min="0" required>
                 </div>
             </div>
+            <div class="form-group">
+                <label for="prodAdditionalCost">Biaya Tambahan per Unit (Rp)</label>
+                <input type="number" id="prodAdditionalCost" name="additional_cost" class="input-lg" inputmode="numeric" min="0" value="0" required>
+                <small class="field-hint">Contoh biaya kemasan khusus produk. Biaya umum tidak mengurangi laba produk.</small>
+            </div>
             <div class="form-row-2">
                 <div class="form-group">
                     <label for="prodStock">Stok Saat Ini</label>
