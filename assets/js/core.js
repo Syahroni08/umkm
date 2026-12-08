@@ -5,8 +5,7 @@ let appState = {
     lowStocks: [],
     settings: {},
     cashFilter: 'all',
-    reportPeriod: 'daily',
-    qrisRawDigits: ''
+    reportPeriod: 'daily'
 };
 
 const formatRupiah = (num) => {
@@ -28,6 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     bindForms();
+    initializeDashboardChartFilters();
     loadBootstrap();
 });
 
@@ -48,10 +48,10 @@ async function loadBootstrap() {
         appState.settings = data.settings;
 
         renderDashboard(data);
-        populateSaleProductDropdown();
-        renderSalesHistory();
         renderCashFlows();
+        renderExpenseHistory();
         renderProducts();
+        renderQrisProducts();
         populateSettingsForm();
     } catch (err) {
         showToast('Gagal memuat data: ' + err.message);

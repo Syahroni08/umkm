@@ -1,4 +1,19 @@
 /* ==================== PRODUK & STOK ==================== */
+function updateProductProfitPreview() {
+    const cost = Number(document.getElementById('prodCost').value) || 0;
+    const additionalCost = Number(document.getElementById('prodAdditionalCost').value) || 0;
+    const sellPrice = Number(document.getElementById('prodSell').value) || 0;
+    const grossProfit = sellPrice - cost;
+    const netProfit = grossProfit - additionalCost;
+
+    document.getElementById('prodGrossProfitPreview').textContent = formatRupiah(grossProfit);
+    document.getElementById('prodNetProfitPreview').textContent = formatRupiah(netProfit);
+    document.getElementById('prodProfitWarning').classList.toggle(
+        'hidden',
+        !(sellPrice > 0 && cost + additionalCost >= sellPrice)
+    );
+}
+
 function renderProducts() {
     const keyword = (document.getElementById('productSearchInput').value || '').toLowerCase();
     const container = document.getElementById('productsListContainer');
@@ -52,6 +67,7 @@ function openProductModal(id = null) {
     const form = document.getElementById('productForm');
     form.reset();
     document.getElementById('prodId').value = '';
+    document.getElementById('productModalTitle').textContent = 'Tambah Produk Baru';
 
     if (id) {
         const p = appState.products.find(item => Number(item.id) === Number(id));
@@ -65,9 +81,8 @@ function openProductModal(id = null) {
             document.getElementById('prodStock').value = p.stock;
             document.getElementById('prodMinStock').value = p.min_stock;
         }
-    } else {
-        document.getElementById('productModalTitle').textContent = 'Tambah Produk Baru';
     }
+    updateProductProfitPreview();
     document.getElementById('productModalBackdrop').classList.remove('hidden');
 }
 
