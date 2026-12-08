@@ -23,6 +23,25 @@ function renderCashFlows() {
     container.innerHTML = filtered.map(renderCashItemHtml).join('');
 }
 
+function renderExpenseHistory() {
+    const container = document.getElementById('expenseHistoryList');
+    if (!container) return;
+    const expenses = appState.cashFlows.filter((item) => item.type === 'out');
+    if (expenses.length === 0) {
+        container.innerHTML = '<div class="field-hint">Belum ada uang keluar tercatat.</div>';
+        return;
+    }
+    container.innerHTML = expenses.map((item) => `
+        <div class="tx-item">
+            <div class="tx-info">
+                <div class="tx-title">${escapeHtml(item.category)}</div>
+                <div class="tx-meta">${escapeHtml(item.note || '-')} · ${formatDateTime(item.created_at)}</div>
+            </div>
+            <div class="tx-amount text-red">− ${formatRupiah(item.amount)}</div>
+        </div>
+    `).join('');
+}
+
 function renderCashItemHtml(c) {
     const isIn = c.type === 'in';
     const sign = isIn ? '+' : '−';

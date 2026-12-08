@@ -17,8 +17,10 @@ $settings = $pdo->query("SELECT * FROM settings WHERE id = 1")->fetch();
     <title><?= htmlspecialchars($settings['store_name'] ?? 'Manajemen UMKM') ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/tablet.css">
+    <link rel="stylesheet" href="assets/laptop.css">
 </head>
 <body>
 
@@ -41,10 +43,10 @@ $settings = $pdo->query("SELECT * FROM settings WHERE id = 1")->fetch();
         <!-- ==================== 1. BERANDA (DASHBOARD) ==================== -->
         <?php require __DIR__ . '/pages/beranda.php'; ?>
 
-        <!-- ==================== 2. PENJUALAN ==================== -->
+        <!-- ==================== 2. UANG KELUAR ==================== -->
         <?php require __DIR__ . '/pages/penjualan.php'; ?>
 
-        <!-- ==================== 3. PEMBAYARAN QRIS ==================== -->
+        <!-- ==================== 3. PEMBAYARAN ==================== -->
         <?php require __DIR__ . '/pages/qris.php'; ?>
 
         <!-- ==================== 4. KEUANGAN ==================== -->
@@ -71,7 +73,6 @@ $settings = $pdo->query("SELECT * FROM settings WHERE id = 1")->fetch();
 
 <script src="assets/js/core.js"></script>
 <script src="assets/js/navigation-dashboard.js"></script>
-<script src="assets/js/sales.js"></script>
 <script src="assets/js/qris.js"></script>
 <script src="assets/js/finance.js"></script>
 <script src="assets/js/products.js"></script>

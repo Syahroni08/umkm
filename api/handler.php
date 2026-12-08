@@ -25,6 +25,10 @@ try {
             echo json_encode(getBootstrapData($pdo));
             break;
 
+        case 'get_dashboard_chart':
+            echo json_encode(getDashboardChart($pdo));
+            break;
+
         case 'save_product':
             echo json_encode(saveProduct($pdo));
             break;
@@ -37,8 +41,8 @@ try {
             echo json_encode(createSale($pdo));
             break;
 
-        case 'confirm_qris':
-            echo json_encode(confirmQrisPayment($pdo));
+        case 'confirm_payment':
+            echo json_encode(confirmPayment($pdo));
             break;
 
         case 'upload_qris':
@@ -73,9 +77,53 @@ try {
     echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
 }
 
+function getDashboardChart(PDO $pdo): array
+{
+    $start = $_GET['start_date'] ?? '';
+    $end = $_GET['end_date'] ?? '';
+    $startDate = DateTime::createFromFormat('!Y-m-d', $start);
+    $endDate = DateTime::createFromFormat('!Y-m-d', $end);
+    if (!$startDate || $startDate->format('Y-m-d') !== $start || !$endDate || $endDate->format('Y-m-d') !== $end) {
+        throw new InvalidArgumentException('Rentang tanggal grafik tidak valid.');
+    }
+    $accountStmt = $pdo->prepare('SELECT created_at::date AS account_created_at FROM users WHERE id = ?');
+    $accountStmt->execute([(int)$_SESSION['user_id']]);
+    $accountCreatedAt = $accountStmt->fetchColumn();
+    if (!$accountCreatedAt) {
+        throw new InvalidArgumentException('Tanggal pembuatan akun tidak ditemukan.');
+    }
+    $today = new DateTimeImmutable('today');
+    if ($start < $accountCreatedAt || $end > $today->format('Y-m-d')) {
+        throw new InvalidArgumentException('Grafik hanya tersedia sejak tanggal akun dibuat sampai hari ini.');
+    }
+    if ($startDate > $endDate || $startDate->diff($endDate)->days > 3650) {
+        throw new InvalidArgumentException('Rentang grafik maksimal 10 tahun.');
+    }
+
+    $stmt = $pdo->prepare("
+        SELECT TO_CHAR(days.day, 'DD/MM') AS label,
+               COALESCE(SUM(s.total_amount), 0) AS value
+        FROM generate_series(CAST(? AS DATE), CAST(? AS DATE), INTERVAL '1 day') AS days(day)
+        LEFT JOIN sales s
+          ON s.created_at >= days.day
+         AND s.created_at < days.day + INTERVAL '1 day'
+        GROUP BY days.day
+        ORDER BY days.day
+    ");
+    $stmt->execute([$start, $end]);
+    $rows = array_map(static function (array $row): array {
+        return ['label' => $row['label'], 'value' => (float)$row['value']];
+    }, $stmt->fetchAll());
+
+    return ['status' => 'success', 'chart' => $rows];
+}
+
 function getBootstrapData(PDO $pdo): array
 {
     $settings = $pdo->query("SELECT * FROM settings WHERE id = 1")->fetch();
+    $accountStmt = $pdo->prepare('SELECT created_at::date AS account_created_at FROM users WHERE id = ?');
+    $accountStmt->execute([(int)$_SESSION['user_id']]);
+    $accountCreatedAt = $accountStmt->fetchColumn();
 
     $salesSummary = $pdo->query("
         SELECT 
@@ -127,6 +175,7 @@ function getBootstrapData(PDO $pdo): array
     return [
         'status' => 'success',
         'settings' => $settings,
+        'account_created_at' => $accountCreatedAt ?: date('Y-m-d'),
         'metrics' => [
             'total_omzet' => $totalOmzet,
             'laba_kotor'  => $labaKotor,
@@ -241,8 +290,12 @@ function createSale(PDO $pdo): array
         $paymentMethod
     ]);
 
-    $updateStock = $pdo->prepare("UPDATE products SET stock = stock - ?, updated_at = NOW() WHERE id = ?");
-    $updateStock->execute([$qty, $productId]);
+    $updateStock = $pdo->prepare("UPDATE products SET stock = stock - ?, updated_at = NOW() WHERE id = ? AND stock >= ? RETURNING stock");
+    $updateStock->execute([$qty, $productId, $qty]);
+    $remainingStock = $updateStock->fetchColumn();
+    if ($remainingStock === false) {
+        throw new Exception('Stok produk berubah atau tidak mencukupi. Silakan muat ulang data lalu coba lagi.');
+    }
 
     $insertCash = $pdo->prepare("
         INSERT INTO cash_flows (type, category, amount, note, reference_code)
@@ -260,42 +313,96 @@ function createSale(PDO $pdo): array
     return [
         'status' => 'success',
         'message' => "Penjualan {$invoiceCode} berhasil dicatat!",
-        'invoice_code' => $invoiceCode
+        'invoice_code' => $invoiceCode,
+        'remaining_stock' => (int)$remainingStock
     ];
 }
 
-function confirmQrisPayment(PDO $pdo): array
+function confirmPayment(PDO $pdo): array
 {
-    $amount = (float)($_POST['amount'] ?? 0);
-    $note   = trim($_POST['note'] ?? '');
-
-    if ($amount <= 0) {
-        throw new Exception('Nominal pembayaran QRIS harus lebih dari Rp 0.');
+    $items = json_decode($_POST['items'] ?? '[]', true);
+    $note = trim($_POST['note'] ?? '');
+    $paymentMethod = $_POST['payment_method'] ?? '';
+    if (!in_array($paymentMethod, ['Tunai', 'QRIS'], true)) {
+        throw new Exception('Metode pembayaran tidak valid.');
+    }
+    if (!is_array($items) || count($items) === 0) {
+        throw new Exception('Keranjang kosong. Pilih produk terlebih dahulu.');
     }
 
+    $quantities = [];
+    foreach ($items as $item) {
+        $productId = (int)($item['product_id'] ?? 0);
+        $qty = (int)($item['qty'] ?? 0);
+        if ($productId <= 0 || $qty <= 0) {
+            throw new Exception('Data produk atau jumlah pembelian tidak valid.');
+        }
+        $quantities[$productId] = ($quantities[$productId] ?? 0) + $qty;
+    }
+    ksort($quantities);
+
     $pdo->beginTransaction();
+    $products = [];
+    $lockProduct = $pdo->prepare('SELECT * FROM products WHERE id = ? FOR UPDATE');
+    foreach ($quantities as $productId => $qty) {
+        $lockProduct->execute([$productId]);
+        $product = $lockProduct->fetch();
+        if (!$product) {
+            throw new Exception('Salah satu produk tidak ditemukan. Muat ulang halaman lalu coba lagi.');
+        }
+        if ((int)$product['stock'] < $qty) {
+            throw new Exception("Stok {$product['name']} tidak mencukupi. Sisa stok: {$product['stock']}.");
+        }
+        $products[$productId] = $product;
+    }
 
-    $invoiceCode = 'QRIS-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -4));
-    $itemName    = $note !== '' ? $note : 'Pembayaran Cepat QRIS';
-
-    $insertSale = $pdo->prepare("
-        INSERT INTO sales (invoice_code, product_id, product_name, qty, unit_cost, unit_price, total_amount, gross_profit, payment_method)
-        VALUES (?, NULL, ?, 1, 0, ?, ?, ?, 'QRIS')
+    $invoicePrefix = $paymentMethod === 'QRIS' ? 'QRIS-' : 'CASH-';
+    $invoiceCode = $invoicePrefix . date('Ymd') . '-' . strtoupper(substr(uniqid(), -4));
+    $totalAmount = 0;
+    $saleStmt = $pdo->prepare("
+        INSERT INTO sales (invoice_code, product_id, product_name, qty, unit_cost, unit_additional_cost, unit_price, total_amount, gross_profit, payment_method)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
-    $insertSale->execute([$invoiceCode, $itemName, $amount, $amount, $amount]);
+    $stockStmt = $pdo->prepare('UPDATE products SET stock = stock - ?, updated_at = NOW() WHERE id = ? AND stock >= ? RETURNING stock');
+    $lineNumber = 0;
+    $itemDescriptions = [];
 
+    foreach ($quantities as $productId => $qty) {
+        $product = $products[$productId];
+        $unitCost = (float)$product['cost_price'];
+        $unitAdditionalCost = (float)$product['additional_cost'];
+        $unitPrice = (float)$product['sell_price'];
+        $lineTotal = $unitPrice * $qty;
+        $grossProfit = ($unitPrice - $unitCost) * $qty;
+        $lineNumber++;
+        $lineInvoice = $invoiceCode . '-' . str_pad((string)$lineNumber, 2, '0', STR_PAD_LEFT);
+
+        $saleStmt->execute([$lineInvoice, $productId, $product['name'], $qty, $unitCost, $unitAdditionalCost, $unitPrice, $lineTotal, $grossProfit, $paymentMethod]);
+        $stockStmt->execute([$qty, $productId, $qty]);
+        if ($stockStmt->fetchColumn() === false) {
+            throw new Exception("Stok {$product['name']} berubah. Muat ulang halaman lalu coba lagi.");
+        }
+
+        $totalAmount += $lineTotal;
+        $itemDescriptions[] = $product['name'] . ' (' . $qty . 'x)';
+    }
+
+    $cashNote = $paymentMethod . ': ' . implode(', ', $itemDescriptions);
+    if ($note !== '') $cashNote .= ' — ' . $note;
     $insertCash = $pdo->prepare("
         INSERT INTO cash_flows (type, category, amount, note, reference_code)
-        VALUES ('in', 'Penjualan QRIS', ?, ?, ?)
+        VALUES ('in', ?, ?, ?, ?)
     ");
-    $insertCash->execute([$amount, $itemName, $invoiceCode]);
-
+    $insertCash->execute(['Penjualan ' . $paymentMethod, $totalAmount, mb_substr($cashNote, 0, 255), $invoiceCode]);
     $pdo->commit();
 
     return [
         'status' => 'success',
-        'message' => 'Pembayaran QRIS diterima & dicatat ke kas!',
-        'invoice_code' => $invoiceCode
+        'message' => $paymentMethod === 'Tunai'
+            ? 'Pembayaran tunai dicatat dan stok produk diperbarui.'
+            : 'Pembayaran QRIS diterima, penjualan dicatat, dan stok produk diperbarui.',
+        'invoice_code' => $invoiceCode,
+        'total_amount' => $totalAmount
     ];
 }
 

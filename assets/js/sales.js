@@ -8,7 +8,58 @@ function populateSaleProductDropdown() {
         </option>
     `).join('');
     if (currentVal) select.value = currentVal;
+    renderSaleProductPicker();
     recalculateSale();
+}
+
+function renderSaleProductPicker() {
+    const list = document.getElementById('saleProductOptions');
+    const search = (document.getElementById('saleProductSearch').value || '').trim().toLowerCase();
+    const products = appState.products.filter((product) => product.name.toLowerCase().includes(search));
+    list.innerHTML = products.length ? products.map((product) => `
+        <button type="button" class="sale-product-option" role="option" aria-selected="${Number(document.getElementById('saleProductSelect').value) === Number(product.id)}" onclick="selectSaleProduct(${Number(product.id)})">
+            <span>${escapeHtml(product.name)}</span>
+            <small>${formatRupiah(product.sell_price)} · Stok: ${product.stock}</small>
+        </button>
+    `).join('') : '<div class="sale-product-empty">Produk tidak ditemukan.</div>';
+
+    const selected = appState.products.find((product) => Number(product.id) === Number(document.getElementById('saleProductSelect').value));
+    document.getElementById('saleProductSelectedName').textContent = selected
+        ? `${selected.name} (${formatRupiah(selected.sell_price)} | Stok: ${selected.stock})`
+        : '-- Pilih Produk --';
+}
+
+function toggleSaleProductMenu(forceOpen = null) {
+    const menu = document.getElementById('saleProductMenu');
+    const trigger = document.getElementById('saleProductTrigger');
+    const shouldOpen = forceOpen === null ? menu.classList.contains('hidden') : forceOpen;
+    menu.classList.toggle('hidden', !shouldOpen);
+    trigger.setAttribute('aria-expanded', String(shouldOpen));
+    if (shouldOpen) {
+        renderSaleProductPicker();
+        document.getElementById('saleProductSearch').focus();
+    }
+}
+
+function selectSaleProduct(productId) {
+    const select = document.getElementById('saleProductSelect');
+    select.value = String(productId);
+    document.getElementById('saleProductSearch').value = '';
+    renderSaleProductPicker();
+    toggleSaleProductMenu(false);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function bindSaleProductPicker() {
+    const picker = document.getElementById('saleProductPicker');
+    document.getElementById('saleProductTrigger').addEventListener('click', () => toggleSaleProductMenu());
+    document.getElementById('saleProductSearch').addEventListener('input', renderSaleProductPicker);
+    document.addEventListener('click', (event) => {
+        if (!picker.contains(event.target)) toggleSaleProductMenu(false);
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') toggleSaleProductMenu(false);
+    });
 }
 
 function adjustSaleQty(delta) {

@@ -11,18 +11,19 @@ function populateSettingsForm() {
 }
 
 function bindForms() {
-    document.getElementById('saleProductSelect').addEventListener('change', recalculateSale);
-    document.getElementById('saleQtyInput').addEventListener('input', recalculateSale);
+    document.querySelectorAll('input[name="checkout_payment_method"]').forEach((input) => {
+        input.addEventListener('change', updatePaymentMode);
+    });
+    updatePaymentMode();
+    ['prodSell', 'prodCost', 'prodAdditionalCost'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', updateProductProfitPreview);
+    });
 
-    document.getElementById('saleForm').addEventListener('submit', async (e) => {
+    document.getElementById('expenseForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
-        fd.append('action', 'create_sale');
-        await submitFormRequest(fd, () => {
-            e.target.reset();
-            document.getElementById('saleQtyInput').value = 1;
-            recalculateSale();
-        });
+        fd.append('action', 'create_cash_flow');
+        await submitFormRequest(fd, () => e.target.reset());
     });
 
     document.getElementById('productForm').addEventListener('submit', async (e) => {

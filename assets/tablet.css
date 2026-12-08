@@ -1,0 +1,63 @@
+/* Tablet layout: tablet and small laptop widths. */
+@media (min-width: 640px) and (max-width: 1024px) {
+    html, body { min-height: 100%; }
+
+    .mobile-shell {
+        max-width: none;
+        min-height: 100dvh;
+        padding-bottom: 0;
+    }
+
+    .app-header { padding: 16px 28px; }
+    .icon-pill-btn { min-height: 44px; padding: 0 16px; }
+    .app-content {
+        width: min(100%, 1100px);
+        margin: 0 auto;
+        padding: 24px 28px 36px;
+    }
+
+    .page-view { gap: 18px; }
+    #view-beranda.active {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+    #view-beranda .hero-card,
+    #view-beranda .stats-grid,
+    #view-beranda #dashboardChartCard,
+    #view-beranda .section-card:last-child { grid-column: 1 / -1; }
+    #dashboardChartCard .section-head { align-items: stretch; flex-direction: column; }
+    .dashboard-chart-filters { grid-template-columns: minmax(0, 1fr) minmax(100px, .55fr); }
+    .chart-date-range { grid-column: 1 / -1; }
+    #view-beranda .quick-actions-grid { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .stat-card.full { grid-column: auto; }
+    .product-cards-stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .product-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; }
+
+    #view-pengeluaran > .section-card:first-child { width: min(100%, 720px); margin-inline: auto; }
+    #view-pengeluaran > .section-card:last-child .list-stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #view-keuangan > .section-card { width: min(100%, 960px); margin-inline: auto; }
+    #view-keuangan .fab-btn { right: 24px; bottom: calc(96px + env(safe-area-inset-bottom)); }
+    #view-laporan.active { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-items: start; }
+    #view-laporan .export-actions-row { grid-column: 1 / -1; }
+
+    .bottom-nav {
+        position: fixed;
+        top: auto;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: none;
+        height: calc(74px + env(safe-area-inset-bottom));
+        padding: 6px 8px env(safe-area-inset-bottom);
+    }
+    .app-content { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+
+    .bottom-sheet { max-width: 620px; }
+    .qris-product-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .qris-stage-card, .qris-confirm-card { width: min(100%, 820px); margin-inline: auto; }
+    .qris-checkout-bar { position: sticky; bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 20; padding: 12px; }
+    #qrisConfirmImageBox .qris-uploaded-img { width: min(100%, 320px); height: 320px; object-fit: contain; }
+}

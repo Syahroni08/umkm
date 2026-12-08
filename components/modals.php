@@ -14,8 +14,9 @@
             </div>
             <div class="form-row-2">
                 <div class="form-group">
-                    <label for="prodCost">Harga Modal (Rp)</label>
+                    <label for="prodCost">Harga Modal Bahan / HPP per Cup (Rp)</label>
                     <input type="number" id="prodCost" name="cost_price" class="input-lg" inputmode="numeric" min="0" required>
+                    <small class="field-hint">Total biaya bahan baku + kemasan per 1 cup (bubuk, susu, gula, es, cup, sedotan).</small>
                 </div>
                 <div class="form-group">
                     <label for="prodSell">Harga Jual (Rp)</label>
@@ -23,9 +24,14 @@
                 </div>
             </div>
             <div class="form-group">
-                <label for="prodAdditionalCost">Biaya Tambahan per Unit (Rp)</label>
+                <label for="prodAdditionalCost">Biaya Produksi / Operasional per Cup (Rp)</label>
                 <input type="number" id="prodAdditionalCost" name="additional_cost" class="input-lg" inputmode="numeric" min="0" value="0" required>
-                <small class="field-hint">Contoh biaya kemasan khusus produk. Biaya umum tidak mengurangi laba produk.</small>
+                <small class="field-hint">Estimasi biaya listrik, gas, tenaga kerja, atau biaya admin per cup.</small>
+            </div>
+            <div class="section-card product-profit-preview" aria-live="polite">
+                <div><span>Estimasi Laba Kotor / Cup</span><strong id="prodGrossProfitPreview" class="text-green">Rp 0</strong></div>
+                <div><span>Estimasi Laba Bersih / Cup</span><strong id="prodNetProfitPreview">Rp 0</strong></div>
+                <small id="prodProfitWarning" class="text-red hidden">Peringatan: Harga jual lebih kecil atau sama dengan total modal (produk berpotensi rugi).</small>
             </div>
             <div class="form-row-2">
                 <div class="form-group">
@@ -43,6 +49,7 @@
 </div>
 
 <!-- ==================== BOTTOM SHEET: CATAT UANG MASUK / KELUAR ==================== -->
+<input type="file" id="quickQrisFileInput" accept="image/png, image/jpeg, image/webp" class="hidden" onchange="handleQrisFileUpload(this)">
 <div class="sheet-backdrop hidden" id="cashModalBackdrop" onclick="closeModals(event)">
     <div class="bottom-sheet" onclick="event.stopPropagation()">
         <div class="sheet-handle"></div>
